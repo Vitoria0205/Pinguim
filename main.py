@@ -31,7 +31,7 @@ BOAT_IMAGE_PATH = os.path.join(ASSETS_DIR, "boat.png")
 SHARK_IMAGE_PATH = os.path.join(ASSETS_DIR, "tubarão.png")
 BACKGROUND_IMAGE_PATH = os.path.join(ASSETS_DIR, "istockphoto-1810832730-612x612.jpg")
 OCEAN_BACKGROUND_PATH = os.path.join(ASSETS_DIR, "mar.jpg")
-LEVEL3_BACKGROUND_PATH = os.path.join(ASSETS_DIR, "uma-pintura-de-um-mar-com-nuvens-e-o-oceano-ao-fundo_384401-4657.jpg")  # ← Nova imagem!
+LEVEL3_BACKGROUND_PATH = os.path.join(ASSETS_DIR, "cena-de-pixels-graficos-de-8-bits-com-ondas-mar.jpg")  # ← Nova imagem!
 
 # Função segura para carregar imagens
 def load_image(path, size=None, use_alpha=True):
@@ -50,7 +50,7 @@ def load_image(path, size=None, use_alpha=True):
 # Carregar ativos
 background_image = load_image(BACKGROUND_IMAGE_PATH, (SCREEN_WIDTH, SCREEN_HEIGHT), False)
 ocean_background = load_image(OCEAN_BACKGROUND_PATH, (SCREEN_WIDTH, SCREEN_HEIGHT), False)
-level3_background = load_image(LEVEL3_BACKGROUND_PATH, (SCREEN_WIDTH, SCREEN_HEIGHT), False)  # ← Novo fundo!
+level3_background = load_image(LEVEL3_BACKGROUND_PATH, (SCREEN_WIDTH, SCREEN_HEIGHT), False)  # ← Fundo pixelado!
 penguin_image = load_image(PENGUIN_IMAGE_PATH, (100, 100))
 boat_image = load_image(BOAT_IMAGE_PATH, (100, 100), True)
 shark_image = load_image(SHARK_IMAGE_PATH, (100, 60), True)
@@ -91,6 +91,8 @@ level3_saved = 0
 level3_target = 3
 sharks_level3 = []
 level3_start_time = 0
+# Barco no nível 3
+level3_boat_rect = boat_image.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 50))
 
 # Timers
 spawn_timer = 0
@@ -118,7 +120,7 @@ def reset_game():
     global game_state, current_level, score, lives
     global falling_penguins, sharks, level1_saved, level3_penguins, level3_saved
     global player_penguin_rect, sharks_level3, particles
-    global boat_rect, spawn_timer, shark_spawn_timer
+    global boat_rect, spawn_timer, shark_spawn_timer, level3_boat_rect
 
     game_state = STATE_LEVEL1
     current_level = 1
@@ -131,8 +133,9 @@ def reset_game():
     sharks = []
     sharks_level3 = []
     player_penguin_rect = None
-    particles = []  # Limpar partículas
+    particles = []
     boat_rect.center = (SCREEN_WIDTH // 2, SCREEN_HEIGHT - 50)
+    level3_boat_rect.center = (SCREEN_WIDTH // 2, SCREEN_HEIGHT - 50)
     spawn_timer = 0
     shark_spawn_timer = 0
 
@@ -181,7 +184,7 @@ def game_loop():
     global game_state, current_level, score, lives
     global falling_penguins, sharks, level1_saved, level3_penguins, level3_saved
     global player_penguin_rect, sharks_level3, level2_start_time, level3_start_time
-    global spawn_timer, shark_spawn_timer, particles
+    global spawn_timer, shark_spawn_timer, particles, level3_boat_rect
 
     clock = pygame.time.Clock()
     running = True
@@ -280,16 +283,13 @@ def game_loop():
 
         # --- NÍVEL 3 ---
         elif game_state == STATE_LEVEL3:
-            if player_penguin_rect is None:
-                player_penguin_rect = penguin_image.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
-                level3_start_time = current_time
-
+            # Movimento do barco
             keys = pygame.key.get_pressed()
-            if keys[pygame.K_LEFT]: player_penguin_rect.x -= 6
-            if keys[pygame.K_RIGHT]: player_penguin_rect.x += 6
-            if keys[pygame.K_UP]: player_penguin_rect.y -= 6
-            if keys[pygame.K_DOWN]: player_penguin_rect.y += 6
-            player_penguin_rect.clamp_ip(screen.get_rect())
+            if keys[pygame.K_LEFT]: level3_boat_rect.x -= 5
+            if keys[pygame.K_RIGHT]: level3_boat_rect.x += 5
+            if keys[pygame.K_UP]: level3_boat_rect.y -= 5
+            if keys[pygame.K_DOWN]: level3_boat_rect.y += 5
+            level3_boat_rect.clamp_ip(screen.get_rect())
 
             # Spawnar pinguins
             if len(level3_penguins) < 2 and current_time - spawn_timer > 2500:
@@ -304,11 +304,11 @@ def game_loop():
             # Atualizar pinguins
             for p in level3_penguins[:]:
                 p.y += 3
-                if player_penguin_rect.colliderect(p):
+                if level3_boat_rect.colliderect(p):
                     level3_penguins.remove(p)
                     level3_saved += 1
                     score += 20
-                    create_particles(p.center)  # ✨ Efeito especial: partículas douradas
+                    create_particles(p.center)
                     if level3_saved >= level3_target:
                         game_state = STATE_VICTORY
                     continue
@@ -319,7 +319,7 @@ def game_loop():
             for shark in sharks_level3[:]:
                 shark["rect"].x += shark["dx"]
                 shark["rect"].y += shark["dy"]
-                if player_penguin_rect and player_penguin_rect.colliderect(shark["rect"]):
+                if level3_boat_rect and level3_boat_rect.colliderect(shark["rect"]):
                     lives -= 1
                     sharks_level3.remove(shark)
                     if lives <= 0:
@@ -335,6 +335,7 @@ def game_loop():
                     game_state = STATE_LEVEL3
                     player_penguin_rect = None
                     level3_penguins = []
+                    level3_boat_rect.center = (SCREEN_WIDTH // 2, SCREEN_HEIGHT - 50)
 
         # --- DESENHO ---
         if game_state == STATE_LEVEL3:
@@ -370,11 +371,9 @@ def game_loop():
                 screen.blit(penguin_image, p)
             for shark in sharks_level3:
                 screen.blit(shark_image, shark["rect"])
-            if player_penguin_rect:
-                screen.blit(penguin_image, player_penguin_rect)
+            screen.blit(boat_image, level3_boat_rect)
             screen.blit(small_font.render(f"Resgatados: {level3_saved}/{level3_target}", True, WHITE), (10, 10))
             screen.blit(small_font.render(f"Vidas: {lives}", True, WHITE), (10, 50))
-            # Desenhar partículas douradas
             for p in particles:
                 pygame.draw.circle(screen, GOLD, p["pos"], 4)
 
@@ -386,7 +385,9 @@ def game_loop():
             screen.blit(msg, msg.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)))
 
         elif game_state == STATE_VICTORY:
-            screen.blit(level3_background, (0, 0)) if level3_background else screen.fill((0, 105, 148))
+            bg = level3_background if level3_background else pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+            bg.fill((0, 105, 148))
+            screen.blit(bg, (0, 0))
             overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
             overlay.fill((0, 0, 0, 180))
             screen.blit(overlay, (0, 0))
@@ -401,7 +402,6 @@ def game_loop():
                 screen.blit(bg, (0, 0))
             else:
                 screen.fill((0, 105, 148) if current_level > 1 else LIGHT_BLUE)
-            # Efeito de pulsação vermelha suave
             pulse = abs(pygame.time.get_ticks() % 1000 - 500) / 500
             overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
             overlay.fill((255, 0, 0, int(40 * pulse)))
